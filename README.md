@@ -84,7 +84,7 @@ again later to upgrade.
 
 Want to look first? Add `--check` to see what it would do, or `--dry-run` to see the plan. On
 Windows that means appending it to the end of the line, `& $p --check`. To pin a release:
-`... | sh -s -- --tag v2.3.5` (Windows: `& $p --tag v2.5.1`).
+`... | sh -s -- --tag v2.6.7` (Windows: `& $p --tag v2.6.7`).
 
 ### By hand
 
@@ -167,7 +167,6 @@ and open the TUI straight away.
 ~/.config/opencode/tjk-pool.txt          the free accounts it rotates over
 ~/.config/opencode/tjk-pool.txt.*-state  park timers for used-up keys (survive a restart)
 ~/.config/opencode/harvest/              leftover output from the account helper
-~/.opencode-registrar/                   the account helper itself (installed on first use)
 ~/.local/share/opencode/tjk-hop-warp/    what it did when it reconnected, in warp.log
 ```
 
