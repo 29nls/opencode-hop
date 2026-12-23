@@ -39,6 +39,13 @@ See [NOTICE](NOTICE).
 - **Token saver ([RTK](https://github.com/rtk-ai/rtk)).** `/settings` can shrink shell output with the
   RTK filters before the model reads it, and can tell the agent to run commands through rtk. Both are off
   by default and cut tokens on long command output.
+- **Vibe mode.** `/vibe` turns the current session into a director (in the spirit of omp's `/vibe`):
+  it stops editing or running commands itself, hands each workstream to a persistent worker session
+  (`vibe_spawn` with a `fast` or `good` flavor), steers workers with `vibe_send`, waits only when
+  blocked (`vibe_wait`), and verifies every result by reading files. Finished turns are delivered
+  back to the director automatically. `/vibe` again leaves the mode and terminates the workers. It
+  ships as a plugin the installer puts in `~/.config/opencode/plugins/vibe/` — see
+  [`plugin/vibe`](plugin/vibe/README.md).
 - While a [Gretong](https://github.com/TkgJamuKeliling/gretong) model is selected these four switches are forced off and their
   `/settings` rows are disabled.
 
@@ -153,8 +160,8 @@ opencode-hop service restart                   # after replacing the binary with
 opencode-hop doctor                            # check the Gretong binary, port, service and models
 ```
 
-Inside the TUI, `/connect` changes the [Gretong](https://github.com/TkgJamuKeliling/gretong) URL and
-`/settings` holds the prompt modes and the RTK switches.
+Inside the TUI, `/connect` changes the [Gretong](https://github.com/TkgJamuKeliling/gretong) URL,
+`/settings` holds the prompt modes and the RTK switches, and `/vibe` toggles director mode.
 
 Later starts skip the startup screen and open the TUI straight away, as long as
 [Gretong](https://github.com/TkgJamuKeliling/gretong) is installed and starts.
@@ -179,6 +186,7 @@ nothing is deleted and the next start tries again.
 ~/.gretong/gretong.pid              the running service's pid
 ~/.gretong/store/                   the service's store and config
 ~/.gretong/handoff/                 keys handed over from older builds, then removed
+~/.config/opencode/plugins/vibe/    the vibe director plugin (installed by the installer)
 ```
 
 After upgrading the binary, run `opencode-hop service restart` once: a running process keeps the
