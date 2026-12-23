@@ -28,7 +28,7 @@ $Prog = 'opencode-hop'
 # Windows sets USERPROFILE; PowerShell on Linux/macOS only has HOME. Resolving
 # either keeps -Help (and the friendly "run install.sh" refusal) working when
 # the variable is missing, instead of failing with a null -Path binding; the
-# same value drives the install/vibe/registrar paths on Windows itself. This
+# same value drives the install/vibe paths on Windows itself. This
 # does NOT let non-Windows run the installer: the platform guard still refuses.
 $HomeDir = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { (Get-Location).Path }
 $BinDir = Join-Path $HomeDir 'bin'
@@ -55,18 +55,8 @@ $DownloadStatus = ''
 $DownloadOk = $false
 $ReadOnly = $false
 
-# The account registrar ships with this same release, so an update has to carry it too: a machine
-# left on an older registrar keeps signing up through whatever mail service that version used.
-$Registrar = Join-Path $HomeDir '.opencode-registrar'
-$RegistrarAsset = 'registrar.cmd'
-$RegistrarRun = Join-Path $Registrar 'run.cmd'
-$RegistrarScript = Join-Path $Registrar 'run_headless.js'
-$RegistrarMarker = '__TH_PAYLOAD_B64__'
-$LegacyRegistrar = Join-Path $HomeDir '.tokenharbor-registrar'
-$RegistrarStatus = ''
-
 # The vibe director plugin ships with this same release (and in this repo under plugin\vibe), so an
-# update has to carry it too; like the registrar, a machine that already has one keeps working.
+# update has to carry it too.
 $VibePlugin = Join-Path $HomeDir '.config\opencode\plugins\vibe'
 $VibeAsset = 'vibe.tar.gz'
 $VibeStatus = ''
@@ -405,43 +395,6 @@ function Test-Download {
   }
 }
 
-function Install-Registrar {
-  param([string]$File)
-  $first = ''
-  try { $first = (Get-Content -LiteralPath $File -TotalCount 1 -ErrorAction Stop) } catch { $first = '' }
-  if (-not ($first.StartsWith('@echo') -or $first.StartsWith('#!'))) {
-    $script:RegistrarStatus = 'not installed (the download is not a launcher)'
-    Write-Host 'warning: the account registrar download looks broken; keeping the installed one.'
-    return
-  }
-  $lines = @(Get-Content -LiteralPath $File)
-  $index = -1
-  for ($i = 0; $i -lt $lines.Length; $i++) {
-    if ($lines[$i].Trim() -eq $RegistrarMarker) { $index = $i; break }
-  }
-  if ($index -lt 0) {
-    $script:RegistrarStatus = 'not installed (no embedded script)'
-    Write-Host 'warning: the account registrar download carries no embedded script; keeping the installed one.'
-    return
-  }
-  New-Item -ItemType Directory -Force -Path $Registrar | Out-Null
-  Copy-Item -LiteralPath $File -Destination $RegistrarRun -Force
-  $script:RegistrarStatus = 'updated'
-  # The embedded script is written out too, so a machine that never runs the launcher still gets the
-  # newest registrar.
-  if ($index + 1 -lt $lines.Length) {
-    $payload = ($lines[($index + 1)..($lines.Length - 1)] -join '')
-    try { [IO.File]::WriteAllBytes($RegistrarScript, [Convert]::FromBase64String($payload)) } catch {}
-  }
-  # An older build kept its copy in %USERPROFILE%.tokenharbor-registrar. That folder only exists to
-  # save an upgrade the helper download, so it is cleared once this folder has the helper.
-  $helper = Join-Path $Registrar 'node_modules\playwright'
-  if ((Test-Path $LegacyRegistrar) -and (Test-Path $helper)) {
-    Remove-Item -Recurse -Force -Path $LegacyRegistrar -ErrorAction SilentlyContinue
-    if (-not (Test-Path $LegacyRegistrar)) { $script:RegistrarStatus = "$RegistrarStatus; old folder cleared" }
-  }
-}
-
 function Install-Vibe {
   param([string]$Dir)
   New-Item -ItemType Directory -Force -Path $VibePlugin | Out-Null
@@ -465,7 +418,6 @@ function Show-Summary {
   Write-Row 'Install' $Target
   Write-Row 'PATH' $PathStatus
   Write-Row 'Service' $ServiceStatus
-  if ($RegistrarStatus) { Write-Row 'Registrar' $RegistrarStatus }
   if ($VibeStatus) { Write-Row 'Vibe' $VibeStatus }
   if ($VersionLine) { Write-Row 'Version' $VersionLine }
   Write-Host ''
@@ -537,7 +489,6 @@ try {
     } else {
       $DownloadStatus = "would download $Base/$Asset"
     }
-    $script:RegistrarStatus = "would download $Base/$RegistrarAsset"
     $script:VibeStatus =
       if (Test-Path (Join-Path $PSScriptRoot 'plugin\vibe\index.js')) { 'would install from local plugin\vibe' }
       else { "would download $Base/$VibeAsset" }
@@ -585,16 +536,6 @@ try {
   Get-ServiceState
   Stop-ServiceIfRunning
   Install-Binary -File $file
-  # The registrar ships in the same release; fetching it is best effort, because a machine that
-  # already has one keeps working with it.
-  try {
-    $registrarFile = Join-Path $Temp $RegistrarAsset
-    Invoke-Download -Url "$Base/$RegistrarAsset" -OutFile $registrarFile
-    Install-Registrar -File $registrarFile
-  } catch {
-    $script:RegistrarStatus = 'not downloaded (kept the one already installed)'
-    Write-Host 'warning: could not download the account registrar; keeping the installed one.'
-  }
   # The vibe plugin ships in the same release; fetching it is best effort for the same reason.
   # Running from a repo checkout installs the copy beside this script instead of downloading.
   try {
